@@ -1,0 +1,1 @@
+{ "imports": { "zod": "npm:zod@4", "openai": "npm:openai@7", "openai/helpers/zod": "npm:openai@7/helpers/zod", "@supabase/supabase-js": "npm:@supabase/supabase-js@2" } }
