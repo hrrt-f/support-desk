@@ -8,6 +8,12 @@ A support inbox for an online shop. An AI reads each customer email, the shop's 
 - **Rules decide, in the database.** Refund limits, return window and late deliveries are checked in one Postgres function, so no screen or model can go around them.
 - **People keep control.** Agents have a refund limit, managers don't. Every decision goes to a log that can't be edited.
 
+## Try to break in
+
+[Open the security check](https://hrrt-f.github.io/support-desk/#security). It runs six real attacks in your browser: a visitor downloading customers, an agent promoting herself, a refund sent around the screen, and so on. Each runs twice, against a careless setup (`src/demo/careless.sql`) and against this app's migration, and is rolled back. The careless setup was written for the comparison.
+
+`scripts/supabase-check.mjs` repeats the six over HTTP against a local Supabase, with accounts made by Supabase Auth. The app's screens still use the database in the browser.
+
 ## Try it
 
 ```bash
@@ -27,4 +33,4 @@ The demo runs a real Postgres (PGlite) in the browser with the same migration th
 
 ## Tests
 
-`npm test` covers the rules, who may do what, duplicate emails, and what happens when the AI fails. `scripts/ui-check.mjs` drives the built page in Chromium on three screen sizes and checks accessibility.
+`npm test` covers the rules, who may do what, duplicate emails, and what happens when the AI fails. `scripts/ui-check.mjs` drives the built page in Chromium on three screen sizes and checks accessibility. GitHub Actions runs the tests, the build and the Supabase check on every push.

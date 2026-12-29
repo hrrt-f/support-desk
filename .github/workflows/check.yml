@@ -1,0 +1,30 @@
+name: Check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  app:
+    if: github.ref != 'refs/heads/gh-pages'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+  supabase:
+    if: github.ref != 'refs/heads/gh-pages'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npx --yes supabase@3.8.0 init --force
+      - run: npx --yes supabase@3.8.0 start -x studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,mailpit,postgres-meta,supavisor
+      - name: Try to break in through the API
+        run: |
+          set -a; eval "$(npx --yes supabase@3.8.0 status -o env)"; set +a
+          node scripts/supabase-check.mjs

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Inbox } from "./components/Inbox.tsx";
 import { Log } from "./components/Log.tsx";
 import { Rules } from "./components/Rules.tsx";
+import { Security } from "./components/Security.tsx";
 import { SignIn } from "./components/SignIn.tsx";
 import { deskFor, receive, type Snapshot } from "./db/desk.ts";
 import { ARRIVALS } from "./demo/sample.ts";
@@ -10,15 +11,17 @@ import { STAFF } from "./demo/staff.ts";
 
 let opening: Promise<PGlite> | undefined;
 const listeners = new Set<(share: number) => void>();
-const PAGES = ["Inbox", "Rules", "Log"] as const;
+const PAGES = ["Inbox", "Rules", "Log", "Security"] as const;
+/** A link ending in #security opens that page without signing in first. */
+const DIRECT = location.hash === "#security";
 
 export function App() {
   const [db, setDb] = useState<PGlite>();
   const [progress, setProgress] = useState(0);
   const [failed, setFailed] = useState(false);
-  const [userId, setUserId] = useState<string>();
+  const [userId, setUserId] = useState<string | undefined>(DIRECT ? STAFF[0]!.id : undefined);
   const [data, setData] = useState<Snapshot>();
-  const [page, setPage] = useState<(typeof PAGES)[number]>("Inbox");
+  const [page, setPage] = useState<(typeof PAGES)[number]>(DIRECT ? "Security" : "Inbox");
   const [selected, setSelected] = useState<number | null>(null);
   const [arrived, setArrived] = useState(0);
   const [example, setExample] = useState<string>();
@@ -76,8 +79,11 @@ export function App() {
 
   const signIn = useCallback((id: string, open?: string) => { setUserId(id); setExample(open); }, []);
 
-  if (!user) return <SignIn ready={!!db} progress={progress} failed={failed} onSignIn={signIn} />;
-  if (!data || !desk) return <p className="opening" role="status">Opening the inbox…</p>;
+  if (!user) return <SignIn ready={!!db} progress={progress} failed={failed} onSignIn={signIn} onSecurity={() => { setPage("Security"); signIn(STAFF[0]!.id); }} />;
+  if (failed) return <p className="opening" role="alert">The demo couldn't load. Check your connection and reload the page.</p>;
+  if (!db || !data || !desk) return (
+    <div className="opening" role="status">{db ? "Opening the demo…" : <><progress value={progress} max={1} aria-label="Loading the database" />Loading a real Postgres database into your browser…</>}</div>
+  );
   return (
     <>
       <header className="top">
@@ -97,6 +103,7 @@ export function App() {
             onEscalate={(c) => act(() => desk.escalate(c.id), "Rafael will see it at the top of the inbox.")} />
         )}
         {page === "Rules" && <Rules key={JSON.stringify(data.policy)} data={data} desk={desk} canEdit={user.role === "manager"} onSave={(p) => act(() => desk.saveRules(p), "Saved. New emails follow these rules.")} />}
+        {page === "Security" && <Security db={db} />}
         {page === "Log" && <Log log={data.log} onOpen={(id) => { setSelected(id); go("Inbox"); }} />}
       </main>
       <div className={`toast${message ? " on" : ""}${message?.bad ? " bad" : ""}`} role="status">{message?.text}{message && <button onClick={() => setMessage(null)}>Dismiss</button>}</div>

@@ -10,11 +10,11 @@ const url = process.env.URL ?? "http://localhost:4181/";
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const problems = [];
 const axe = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
-async function open(options = {}) {
+async function open(options = {}, hash = "") {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1080 }, ...options });
   page.on("pageerror", (e) => problems.push(e.message));
   page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
-  await page.goto(url);
+  await page.goto(url + hash);
   return page;
 }
 async function accessible(page, name) {
@@ -89,6 +89,18 @@ async function desktop() {
   await page.getByRole("button", { name: "Rules", exact: true }).click();
   assert.ok(await page.locator("#auto_refund_cents").isDisabled());
 }
+async function security(name, viewport, direct) {
+  const page = await open({ viewport, deviceScaleFactor: 2 }, direct ? "#security" : "");
+  if (!direct) await page.getByRole("button", { name: /Or try to break in/ }).click();
+  await page.getByRole("button", { name: "Run the 6 attempts" }).click();
+  await page.getByRole("button", { name: "Run them again" }).waitFor();
+  assert.match(await page.locator(".score").innerText(), /6 of 6[^]*0 of 6/);
+  await page.locator("summary").nth(3).click();
+  await accessible(page, `${name} security`);
+  await page.screenshot({ path: `${out}/${name}-security.png`, fullPage: true });
+  await page.getByRole("button", { name: "Log", exact: true }).click();
+  assert.ok(await page.locator(".log li").count() > 20, "the attempts left the log alone");
+}
 async function examples() {
   for (const [title, heading] of [["A cracked mug", "Refunded $24.00"], ["A kettle return", "Refund $129.00?"], ["A fake order", "Close this scam?"]]) {
     const page = await open();
@@ -113,7 +125,7 @@ async function narrow(name, viewport) {
   await accessible(page, `${name} rules`);
   await page.screenshot({ path: `${out}/${name}-rules.png`, fullPage: true });
 }
-await Promise.all([desktop(), examples(), narrow("phone", { width: 375, height: 760 }), narrow("tablet", { width: 820, height: 1100 })]);
+await Promise.all([security("desktop", { width: 1320, height: 990 }, true), security("phone", { width: 375, height: 760 }), desktop(), examples(), narrow("phone", { width: 375, height: 760 }), narrow("tablet", { width: 820, height: 1100 })]);
 await browser.close();
 assert.deepEqual(problems, []);
 console.log("ok");
